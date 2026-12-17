@@ -3,6 +3,7 @@ import { arrowsEngine } from './arrows/engine.ts';
 import { backgammonEngine } from './backgammon/engine.ts';
 import { battleshipEngine } from './battleship/engine.ts';
 import { biscaEngine } from './bisca/engine.ts';
+import { blocksEngine } from './blocks/engine.ts';
 import { buracoEngine } from './buraco/engine.ts';
 import { burroEngine } from './burro/engine.ts';
 import { differencesEngine } from './differences/engine.ts';
@@ -13,6 +14,7 @@ import { jugsEngine } from './jugs/engine.ts';
 import { lightsEngine } from './lights/engine.ts';
 import { ludoEngine } from './ludo/engine.ts';
 import { mauMauEngine } from './maumau/engine.ts';
+import { mirrorEngine } from './mirror/engine.ts';
 import { pifeEngine } from './pife/engine.ts';
 import { ranksEngine } from './ranks/engine.ts';
 import { ringsEngine } from './rings/engine.ts';
@@ -58,6 +60,8 @@ export const HIDDEN_ENGINES: Partial<Record<GameId, HiddenGameEngine>> = {
   jugs: jugsEngine as HiddenGameEngine,
   differences: differencesEngine as HiddenGameEngine,
   simon: simonEngine as HiddenGameEngine,
+  blocks: blocksEngine as HiddenGameEngine,
+  mirror: mirrorEngine as HiddenGameEngine,
 };
 
 export function getHiddenEngine(gameId: GameId): HiddenGameEngine | undefined {

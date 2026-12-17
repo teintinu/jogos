@@ -567,3 +567,289 @@ export function generateSimon(variant: string, rng: () => number): SimonPuzzle {
   }
   return { totalRounds, sequence };
 }
+
+/* ------------------------------------------------------------------ Torre de Blocos */
+
+export type TetrominoKind = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
+
+export const TETROMINO_KINDS: TetrominoKind[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+
+const TETROMINO_BASE: Record<TetrominoKind, number[][]> = {
+  I: [[1, 1, 1, 1]],
+  O: [
+    [1, 1],
+    [1, 1],
+  ],
+  T: [
+    [0, 1, 0],
+    [1, 1, 1],
+  ],
+  S: [
+    [0, 1, 1],
+    [1, 1, 0],
+  ],
+  Z: [
+    [1, 1, 0],
+    [0, 1, 1],
+  ],
+  J: [
+    [1, 0, 0],
+    [1, 1, 1],
+  ],
+  L: [
+    [0, 0, 1],
+    [1, 1, 1],
+  ],
+};
+
+export interface TetrominoRotation {
+  cells: Array<[number, number]>;
+  width: number;
+  height: number;
+}
+
+function rotateTetromino(matrix: number[][]): number[][] {
+  const height = matrix.length;
+  const width = matrix[0]?.length ?? 0;
+  const out: number[][] = Array.from({ length: width }, () => new Array<number>(height).fill(0));
+  for (let r = 0; r < height; r++) {
+    for (let c = 0; c < width; c++) {
+      const row = out[c] as number[];
+      row[height - 1 - r] = matrix[r]?.[c] ?? 0;
+    }
+  }
+  return out;
+}
+
+function toRotation(matrix: number[][]): TetrominoRotation {
+  const cells: Array<[number, number]> = [];
+  let width = 0;
+  let height = 0;
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < (matrix[r]?.length ?? 0); c++) {
+      if (matrix[r]?.[c]) {
+        cells.push([c, r]);
+        width = Math.max(width, c + 1);
+        height = Math.max(height, r + 1);
+      }
+    }
+  }
+  return { cells, width, height };
+}
+
+export const TETROMINO_ROTATIONS: Record<TetrominoKind, TetrominoRotation[]> = (() => {
+  const out = {} as Record<TetrominoKind, TetrominoRotation[]>;
+  for (const kind of TETROMINO_KINDS) {
+    const rotations: TetrominoRotation[] = [];
+    let current = TETROMINO_BASE[kind];
+    for (let i = 0; i < 4; i++) {
+      rotations.push(toRotation(current));
+      current = rotateTetromino(current);
+    }
+    out[kind] = rotations;
+  }
+  return out;
+})();
+
+export interface BlocksPuzzle {
+  cols: number;
+  rows: number;
+  queue: TetrominoKind[];
+  targetLines: number;
+}
+
+export interface BlocksPieceState {
+  index: number;
+  kind: TetrominoKind;
+  rot: number;
+  x: number;
+  y: number;
+}
+
+export interface BlocksProgress {
+  board: string[];
+  piece: BlocksPieceState | null;
+  lines: number;
+  toppedOut: boolean;
+  finished: boolean;
+}
+
+export interface BlocksView {
+  me: string;
+  players: string[];
+  puzzle: BlocksPuzzle;
+  progress: Record<string, BlocksProgress>;
+  winnerId: string | null;
+  ended: boolean;
+}
+
+export type BlocksAction = { type: 'move'; dx: -1 | 1 } | { type: 'rotate' } | { type: 'drop' };
+
+export function blocksCells(
+  kind: TetrominoKind,
+  rot: number,
+  x: number,
+  y: number,
+): Array<[number, number]> {
+  const rotations = TETROMINO_ROTATIONS[kind];
+  const shape = rotations[
+    ((rot % rotations.length) + rotations.length) % rotations.length
+  ] as TetrominoRotation;
+  return shape.cells.map(([cx, cy]) => [x + cx, y + cy] as [number, number]);
+}
+
+export function blocksSpawnX(cols: number, kind: TetrominoKind, rot = 0): number {
+  const rotations = TETROMINO_ROTATIONS[kind];
+  const shape = rotations[rot] as TetrominoRotation;
+  return Math.floor((cols - shape.width) / 2);
+}
+
+export function blocksCanPlace(
+  board: readonly string[],
+  cols: number,
+  rows: number,
+  kind: TetrominoKind,
+  rot: number,
+  x: number,
+  y: number,
+): boolean {
+  for (const [cx, cy] of blocksCells(kind, rot, x, y)) {
+    if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) return false;
+    if (board[cy]?.[cx] === '1') return false;
+  }
+  return true;
+}
+
+export function generateBlocksQueue(rng: () => number, bags = 14): TetrominoKind[] {
+  const queue: TetrominoKind[] = [];
+  for (let b = 0; b < bags; b++) {
+    const bag = [...TETROMINO_KINDS];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const a = bag[i] as TetrominoKind;
+      bag[i] = bag[j] as TetrominoKind;
+      bag[j] = a;
+    }
+    queue.push(...bag);
+  }
+  return queue;
+}
+
+export function generateBlocksPuzzle(variant: string, rng: () => number): BlocksPuzzle {
+  return {
+    cols: 10,
+    rows: 16,
+    queue: generateBlocksQueue(rng),
+    targetLines: variant === 'classico' ? 5 : 2,
+  };
+}
+
+/** Fixa a peça no tabuleiro e remove as linhas completas. */
+export function blocksMerge(
+  board: readonly string[],
+  cols: number,
+  rows: number,
+  piece: BlocksPieceState,
+): { board: string[]; cleared: number } {
+  const next = board.map((row) => row.split(''));
+  for (const [cx, cy] of blocksCells(piece.kind, piece.rot, piece.x, piece.y)) {
+    const row = next[cy];
+    if (row) row[cx] = '1';
+  }
+  const kept: string[] = [];
+  let cleared = 0;
+  for (const row of next) {
+    if (row.every((cell) => cell === '1')) cleared++;
+    else kept.push(row.join(''));
+  }
+  while (kept.length < rows) kept.unshift('0'.repeat(cols));
+  return { board: kept, cleared };
+}
+
+/* ------------------------------------------------------------------ Espelho Quebrado */
+
+export const MIRROR_PALETTE = [
+  '#f43f5e',
+  '#f59e0b',
+  '#10b981',
+  '#0ea5e9',
+  '#8b5cf6',
+  '#ec4899',
+] as const;
+
+export interface MirrorPuzzle {
+  size: number;
+  target: string[];
+  initial: string[];
+}
+
+export interface MirrorView {
+  me: string;
+  players: string[];
+  size: number;
+  palette: readonly string[];
+  current: string[];
+  /** Só o guia (ou o jogador solo) recebe o padrão original. */
+  target: string[] | null;
+  ping: number | null;
+  solved: boolean;
+  guide: string;
+  builder: string;
+}
+
+export type MirrorAction = { type: 'swap'; a: number; b: number } | { type: 'ping'; cell: number };
+
+function shuffleValues<T>(values: T[], rng: () => number): T[] {
+  const out = [...values];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const a = out[i] as T;
+    out[i] = out[j] as T;
+    out[j] = a;
+  }
+  return out;
+}
+
+export function generateMirrorPuzzle(size: number, rng: () => number): MirrorPuzzle {
+  const total = size * size;
+  const palette = MIRROR_PALETTE;
+  const target: string[] = [];
+  for (let i = 0; i < total; i++) {
+    target.push(palette[Math.floor(rng() * palette.length)] as string);
+  }
+  let initial = shuffleValues(target, rng);
+  if (mirrorSolved(initial, target)) {
+    const a = 0;
+    const b = 1;
+    const copy = [...initial];
+    copy[a] = initial[b] as string;
+    copy[b] = initial[a] as string;
+    initial = copy;
+  }
+  return { size, target, initial };
+}
+
+export function mirrorSolved(current: readonly string[], target: readonly string[]): boolean {
+  return current.length === target.length && current.every((value, i) => value === target[i]);
+}
+
+/** Dica para o montador: uma troca que corrige pelo menos uma casa. */
+export function mirrorHintSwap(
+  current: readonly string[],
+  target: readonly string[],
+): { a: number; b: number } | null {
+  for (let i = 0; i < current.length; i++) {
+    if (current[i] === target[i]) continue;
+    for (let j = 0; j < current.length; j++) {
+      if (i === j) continue;
+      if (current[j] === target[i] && current[i] === target[j]) return { a: i, b: j };
+    }
+  }
+  for (let i = 0; i < current.length; i++) {
+    if (current[i] === target[i]) continue;
+    for (let j = 0; j < current.length; j++) {
+      if (i !== j && current[j] === target[i] && current[j] !== target[j]) return { a: i, b: j };
+    }
+  }
+  return null;
+}

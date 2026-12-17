@@ -626,6 +626,44 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     available: true,
   },
 
+  {
+    id: 'blocks',
+    name: 'Torre de Blocos',
+    description: 'Encaixe as peças que caem, complete linhas e chegue à meta antes do adversário.',
+    emoji: '🧱',
+    kind: 'hidden-info',
+    category: 'puzzle',
+    minPlayers: 1,
+    maxPlayers: 2,
+    seatOptions: [1, 2],
+    modes: SYNC,
+    defaultTimeoutSec: 300,
+    variants: [
+      { id: 'rapido', name: 'Rápido (2 linhas)' },
+      { id: 'classico', name: 'Clássico (5 linhas)' },
+    ],
+    available: true,
+  },
+  {
+    id: 'mirror',
+    name: 'Espelho Quebrado',
+    description:
+      'Um jogador vê o padrão original e guia; o outro montador troca as peças até reconstruí-lo.',
+    emoji: '🪞',
+    kind: 'hidden-info',
+    category: 'puzzle',
+    minPlayers: 1,
+    maxPlayers: 2,
+    seatOptions: [1, 2],
+    modes: SYNC,
+    defaultTimeoutSec: 300,
+    variants: [
+      { id: '4', name: '4×4' },
+      { id: '5', name: '5×5', description: 'Mais peças para combinar.' },
+    ],
+    available: true,
+  },
+
   /* ------------------------------------------------------------ social */
   {
     id: 'werewolf',

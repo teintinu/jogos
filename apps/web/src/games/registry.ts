@@ -45,6 +45,8 @@ const loaders: Record<GameId, () => Promise<{ default: GameModule }>> = {
   jugs: () => import('./jugs'),
   differences: () => import('./differences'),
   simon: () => import('./simon'),
+  blocks: () => import('./blocks'),
+  mirror: () => import('./mirror'),
 };
 
 export const GameCatalog: Partial<Record<GameId, LazyExoticComponent<GameModule>>> =

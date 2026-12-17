@@ -42,7 +42,9 @@ export type GameId =
   | 'lights'
   | 'jugs'
   | 'differences'
-  | 'simon';
+  | 'simon'
+  | 'blocks'
+  | 'mirror';
 
 /**
  * Categoria arquitetural do jogo (ver AGENTS.md › Mecânicas de Backend).
