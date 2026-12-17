@@ -18,12 +18,16 @@ Suporta modos **Síncrono** (online, WebRTC DataChannel com sinalização via WS
 (por turnos, persistência no servidor + Web Push). O core carrega apenas a casca (Dashboard + Loja);
 cada jogo é um módulo independente carregado por **dynamic import** (code splitting).
 
-## 🎮 Jogos (31 prontos + Poker em esqueleto)
+## 🎮 Jogos (35 prontos + Poker em esqueleto)
 
 | Categoria | Jogo (`GameId`) | Arquitetura | Jogadores | Variantes |
 |---|---|---|---|---|
 | Puzzle | Setas Escapam (`arrows`) | servidor | 1–2 | clássico 5×5, desafio 7×7 |
 | Puzzle | Números em Órbita (`rings`) | servidor | 1–2 | 30, 50 |
+| Puzzle | Caminho de Luz (`lights`) | servidor | 1–2 | 5×5, 7×7 |
+| Puzzle | Conta-Gotas (`jugs`) | servidor | 1–2 | clássico 3 e 5, desafio 5 e 7 |
+| Puzzle | Diferenças (`differences`) | servidor | 1–2 | 6×6 (5), 8×8 (8) |
+| Puzzle | Sequência de Cores (`simon`) | servidor | 1–2 | 6, 10 rodadas |
 | Tabuleiro | Jogo da Velha (`tictactoe`) | cliente | 2 | clássico, misère |
 | Tabuleiro | Lig 4 (`connect4`) | cliente | 2 | 7×6, 9×7 |
 | Tabuleiro | Damas (`checkers`) | cliente | 2 | brasileira 8×8, internacional 10×10 |
@@ -107,7 +111,7 @@ bloqueia linhas de ataque. Se pisar num rei, o dono perde. Implementação e tes
 │           ├── rummy/        ← motor genérico Buraco/Tranca
 │           └── <id>/engine.ts (truco, battleship, rps, wordduel, stop, hearts, sueca, bisca, escopa,
 │                               fourcolors, maumau, burro, pife, buraco, tranca, backgammon, ludo,
-│                               ranks, werewolf, spy, arrows, rings) + *.test.ts
+│                               ranks, werewolf, spy, arrows, rings, lights, jugs, differences, simon) + *.test.ts
 └── apps/web/
     ├── Dockerfile, nginx.conf
     ├── public/sw.js          ← Service Worker (Web Push)
@@ -226,7 +230,7 @@ silêncio. Use `warnMove(motivo)` (`lib/toast.ts`): toast vermelho curto, sem em
 ## 🪑 Mesa, assentos e avatares
 
 Toda partida é uma **mesa vista de cima**: cada participante tem um assento na moldura do tabuleiro,
-com o **avatar** (por enquanto, a inicial do nome) e seu estado. Regra única para os 31 jogos —
+com o **avatar** (por enquanto, a inicial do nome) e seu estado. Regra única para os 35 jogos —
 qualquer jogo novo já nasce assim.
 
 - **Componente único:** `SeatRing` (`apps/web/src/components/Seats.tsx`). Ele envolve o conteúdo do
@@ -278,8 +282,10 @@ Como usar em cada jogo (informação perfeita e oculta):
 
 ## 🧩 Puzzles: solo ou duelo de tela dividida
 
-`arrows` (Setas Escapam) e `rings` (Números em Órbita) são jogos `hidden-info` com lugar para
-**1 ou 2 jogadores** (`seatOptions: [1, 2]`, somente modo `sync`).
+`arrows` (Setas Escapam), `rings` (Números em Órbita), `lights` (Caminho de Luz), `jugs`
+(Conta-Gotas), `differences` (Diferenças) e `simon` (Sequência de Cores) são jogos `hidden-info`
+com lugar para **1 ou 2 jogadores** (`seatOptions: [1, 2]`, somente modo `sync`). Todos seguem o
+mesmo desenho de sala/painéis descrito abaixo; as regras de cada um ficam em `HelpRules`.
 
 - **Solo:** a sala de 1 lugar já nasce ativa com o criador (`RoomService.create` chama `activate`
   quando `players.length === maxPlayers`). O tempo limite da sala é o desafio.
@@ -292,6 +298,14 @@ Como usar em cada jogo (informação perfeita e oculta):
   ao estourar o relógio, a sala encerra pelo fluxo padrão de W.O./empate.
 - **Setas:** `generateArrowPuzzle` coloca cada seta com o caminho até a borda vazio; remover na
   ordem inversa da criação é uma solução válida. `arrowCanExit` valida o clique no servidor.
+- **Caminho de Luz:** cada jogador tem seu próprio tabuleiro; `solveLights` usa eliminação de Gauss
+  sobre GF(2) (dica/`legalActions`), e o tabuleiro inicial nasce de um estado aceso embaralhado.
+- **Conta-Gotas:** `minJugMoves`/`jugSolutionAction` fazem BFS nas capacidades pequenas;
+  `jugApply` concentra encher/esvaziar/transferir.
+- **Diferenças:** `generateDifferencesPuzzle` sorteia o par de imagens (símbolos por casa) e as
+  casas diferentes; acerto marca, erro soma `mistakes`.
+- **Sequência de Cores:** a rodada r usa os primeiros r+1 itens da sequência mestra; o cliente
+  reproduz a sequência por rodada (visual) e o servidor valida cada cor.
 - **Anéis:** `generateRings` distribui os números embaralhados em anéis com velocidade (9–35 °/s),
   direção e fase sorteadas. O giro é só visual (CSS `ring-cw`/`ring-ccw` + contra-rotação para o
   número ficar em pé, em `index.css`), derivado de `phase + direction * speed * t`. O servidor

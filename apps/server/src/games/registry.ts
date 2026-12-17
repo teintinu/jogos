@@ -5,15 +5,19 @@ import { battleshipEngine } from './battleship/engine.ts';
 import { biscaEngine } from './bisca/engine.ts';
 import { buracoEngine } from './buraco/engine.ts';
 import { burroEngine } from './burro/engine.ts';
+import { differencesEngine } from './differences/engine.ts';
 import { escopaEngine } from './escopa/engine.ts';
 import { fourColorsEngine } from './fourcolors/engine.ts';
 import { heartsEngine } from './hearts/engine.ts';
+import { jugsEngine } from './jugs/engine.ts';
+import { lightsEngine } from './lights/engine.ts';
 import { ludoEngine } from './ludo/engine.ts';
 import { mauMauEngine } from './maumau/engine.ts';
 import { pifeEngine } from './pife/engine.ts';
 import { ranksEngine } from './ranks/engine.ts';
 import { ringsEngine } from './rings/engine.ts';
 import { rpsEngine } from './rps/engine.ts';
+import { simonEngine } from './simon/engine.ts';
 import { spyEngine } from './spy/engine.ts';
 import { stopEngine } from './stop/engine.ts';
 import { suecaEngine } from './sueca/engine.ts';
@@ -50,6 +54,10 @@ export const HIDDEN_ENGINES: Partial<Record<GameId, HiddenGameEngine>> = {
   spy: spyEngine as HiddenGameEngine,
   arrows: arrowsEngine as HiddenGameEngine,
   rings: ringsEngine as HiddenGameEngine,
+  lights: lightsEngine as HiddenGameEngine,
+  jugs: jugsEngine as HiddenGameEngine,
+  differences: differencesEngine as HiddenGameEngine,
+  simon: simonEngine as HiddenGameEngine,
 };
 
 export function getHiddenEngine(gameId: GameId): HiddenGameEngine | undefined {

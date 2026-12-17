@@ -38,7 +38,11 @@ export type GameId =
   | 'poker'
   // puzzles (servidor autoritativo; sozinho ou duelo de tela dividida)
   | 'arrows'
-  | 'rings';
+  | 'rings'
+  | 'lights'
+  | 'jugs'
+  | 'differences'
+  | 'simon';
 
 /**
  * Categoria arquitetural do jogo (ver AGENTS.md › Mecânicas de Backend).
