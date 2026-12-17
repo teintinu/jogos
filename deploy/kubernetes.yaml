@@ -1,0 +1,214 @@
+# Publicação do jogos.teintinu.com no K3s de produção.
+# Imagens: jogos-server:teintinu e jogos-web:teintinu (linux/amd64), importadas no containerd
+# do control plane (k3s ctr images import). O web usa apps/web/dist já compilado
+# (apps/web/Dockerfile.prebuilt) e faz proxy de /api para o Service `server`.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jogos
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jogos-data
+  namespace: jogos
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+  namespace: jogos
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: jogos-server
+  template:
+    metadata:
+      labels:
+        app: jogos-server
+      annotations:
+        kube-node-manager.io/repository: https://github.com/teintinu/jogos
+        kube-node-manager.io/urls: https://jogos.teintinu.com
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: server
+          image: jogos-server:teintinu
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3000"
+            - name: DATABASE_PATH
+              value: /data/jogos.sqlite
+            - name: CORS_ORIGIN
+              value: ""
+            - name: TIMEOUT_SWEEP_MS
+              value: "5000"
+          ports:
+            - containerPort: 3000
+              name: http
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: jogos-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: server
+  namespace: jogos
+spec:
+  selector:
+    app: jogos-server
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: jogos
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: jogos-web
+  template:
+    metadata:
+      labels:
+        app: jogos-web
+      annotations:
+        kube-node-manager.io/repository: https://github.com/teintinu/jogos
+        kube-node-manager.io/urls: https://jogos.teintinu.com
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: web
+          image: jogos-web:teintinu
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              name: http
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 80
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: jogos
+spec:
+  selector:
+    app: jogos-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: jogos
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jogos
+  namespace: jogos
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: jogos-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: jogos.teintinu.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - jogos.teintinu.com
+      secretName: jogos-teintinu-tls

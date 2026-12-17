@@ -20,7 +20,9 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 COPY packages/shared packages/shared
 COPY apps/server apps/server
 
-RUN mkdir -p /data && chown -R bun:bun /data
+# Os arquivos do host podem vir com modo 600 (dono root); o processo roda como bun.
+RUN chmod -R a+rX /app/apps/server /app/packages && \
+    mkdir -p /data && chown -R bun:bun /app/apps/server /app/packages /data
 USER bun
 
 ENV PORT=3000 \
