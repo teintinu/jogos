@@ -1,0 +1,7 @@
+[install]
+# Instalação reprodutível via bun.lock
+exact = true
+
+[test]
+# Ignora build/artefatos nos testes
+root = "."

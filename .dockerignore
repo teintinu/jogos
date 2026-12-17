@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.vite
+**/coverage
+**/*.tsbuildinfo
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+data
+*.sqlite*
+compose*.yml
+**/Dockerfile*
+.DS_Store

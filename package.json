@@ -1,0 +1,29 @@
+{
+  "name": "jogos",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter '@jogos/server' --filter '@jogos/web' dev",
+    "dev:server": "bun run --filter '@jogos/server' dev",
+    "dev:web": "bun run --filter '@jogos/web' dev",
+    "build": "bun run --filter '@jogos/web' build",
+    "start": "bun run --filter '@jogos/server' start",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "vapid": "bun run apps/server/scripts/generate-vapid.ts",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "docker:dev": "docker compose -f compose.dev.yml up --build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@types/bun": "^1.3.0",
+    "typescript": "^5.9.2"
+  }
+}
