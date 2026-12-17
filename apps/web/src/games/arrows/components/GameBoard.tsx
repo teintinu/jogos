@@ -24,17 +24,18 @@ interface ArrowAnim {
   dx: number;
   dy: number;
   duration: number;
+  /** true enquanto a seta está saindo do tabuleiro (já conta como removida nas checagens locais). */
+  exiting: boolean;
 }
 
 function ArrowBoard(props: {
   view: ArrowView;
   progress: ArrowProgress | undefined;
   interactive: boolean;
-  busy: boolean;
-  anim: ArrowAnim | null;
+  anims: Record<number, ArrowAnim>;
   onTap: (arrowId: number) => void;
 }) {
-  const { view, progress, interactive, busy, anim, onTap } = props;
+  const { view, progress, interactive, anims, onTap } = props;
   const removed = progress?.removed ?? [];
   const byCell = useMemo(() => arrowByCell(view.puzzle, removed), [view.puzzle, removed]);
   const size = view.puzzle.size;
@@ -64,7 +65,8 @@ function ArrowBoard(props: {
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
       const arrow = byCell.get(r * size + c);
-      const moving = !!arrow && anim?.arrowId === arrow.id;
+      const anim = arrow ? anims[arrow.id] : undefined;
+      const moving = !!arrow && !!anim;
       const cls = `grid aspect-square place-items-center rounded-md text-[clamp(14px,5.2vw,24px)] ${
         arrow ? `${TILE[arrow.dir]} shadow` : 'bg-felt-800/60'
       } ${moving ? 'relative z-10' : ''}`;
@@ -81,7 +83,6 @@ function ArrowBoard(props: {
             key={`${r}-${c}`}
             type="button"
             className={`${cls} transition enabled:hover:scale-105 enabled:hover:brightness-110`}
-            disabled={busy}
             style={style}
             aria-label={`Seta ${GLYPH[arrow.dir]} em linha ${r + 1}, coluna ${c + 1}`}
             onClick={() => onTap(arrow.id)}
@@ -113,13 +114,12 @@ function Panel(props: {
   name: string;
   isMe: boolean;
   interactive: boolean;
-  busy: boolean;
   winner: boolean;
   status: string;
-  anim: ArrowAnim | null;
+  anims: Record<number, ArrowAnim>;
   onTap: (arrowId: number) => void;
 }) {
-  const { view, playerId, name, isMe, interactive, busy, winner, status, anim, onTap } = props;
+  const { view, playerId, name, isMe, interactive, winner, status, anims, onTap } = props;
   const progress = view.progress[playerId];
   return (
     <section
@@ -146,8 +146,7 @@ function Panel(props: {
         view={view}
         progress={progress}
         interactive={interactive}
-        busy={busy}
-        anim={isMe ? anim : null}
+        anims={isMe ? anims : {}}
         onTap={onTap}
       />
     </section>
@@ -156,10 +155,16 @@ function Panel(props: {
 
 export function GameBoard({ room, me, hiddenView, sendAction }: GameModuleProps) {
   const v = hiddenView as ArrowView | null;
-  const { act, busy, error } = useAction(sendAction);
-  const [anim, setAnim] = useState<ArrowAnim | null>(null);
-  const locked = useRef(false);
+  const { act, error } = useAction(sendAction);
+  const [anims, setAnims] = useState<Record<number, ArrowAnim>>({});
+  // Setas com animação em andamento (impede tocar duas vezes na MESMA seta).
+  const activeArrows = useRef<Set<number>>(new Set());
+  // Setas que estão voando para fora: para as checagens locais já valem como removidas,
+  // então dá para tocar na seta seguinte sem esperar a animação anterior terminar.
+  const exitingArrows = useRef<Set<number>>(new Set());
   const timers = useRef<number[]>([]);
+  // Fila de envio: mantém a ordem dos toques e evita respostas fora de ordem.
+  const sendQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(
     () => () => {
@@ -175,62 +180,100 @@ export function GameBoard({ room, me, hiddenView, sendAction }: GameModuleProps)
   const solo = order.length === 1;
   const myProgress = v.progress[v.me];
 
+  const setArrowAnim = (arrowId: number, anim: ArrowAnim | null) => {
+    setAnims((prev) => {
+      if (!anim) {
+        if (!(arrowId in prev)) return prev;
+        const next = { ...prev };
+        delete next[arrowId];
+        return next;
+      }
+      return { ...prev, [arrowId]: anim };
+    });
+  };
+
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
 
+  const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+  /** Enfileira o envio do toque; `sendAt` permite esperar a animação de saída terminar. */
+  const scheduleSend = (arrowId: number, sendAt: number): Promise<boolean> => {
+    const run = sendQueue.current.then(async () => {
+      const wait = sendAt - Date.now();
+      if (wait > 0) await sleep(wait);
+      return act({ type: 'tap', arrow: arrowId });
+    });
+    sendQueue.current = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+
   const tap = (arrowId: number) => {
-    if (locked.current) return;
+    if (activeArrows.current.has(arrowId)) return;
     if (room.status !== 'active' || v.winnerId || myProgress?.finished) return;
     const arrow = v.puzzle.arrows.find((a) => a.id === arrowId);
     if (!arrow) return;
-    const removed = myProgress?.removed ?? [];
+
+    // Para checar o caminho, setas que já estão saindo contam como removidas.
+    const removed = [...(myProgress?.removed ?? []), ...exitingArrows.current];
     const delta = ARROW_DELTA[arrow.dir];
-    locked.current = true;
+    const travel = arrowTravel(v.puzzle, arrow, removed);
+    activeArrows.current.add(arrowId);
 
     if (arrowCanExit(v.puzzle, arrowId, removed)) {
-      // Seta livre: sai voando e só então avisa o servidor (a animação não é cortada).
-      const travel = arrowTravel(v.puzzle, arrow, removed);
       const duration = Math.min(650, Math.max(180, Math.round(travel.cells * 80) + 100));
-      setAnim({
+      exitingArrows.current.add(arrowId);
+      setArrowAnim(arrowId, {
         arrowId,
         dx: delta.dc * travel.cells,
         dy: delta.dr * travel.cells,
         duration,
+        exiting: true,
       });
-      later(() => {
-        void (async () => {
-          const ok = await act({ type: 'tap', arrow: arrowId });
-          if (!ok) {
-            // Servidor recusou (ex.: perdeu a corrida): a seta volta para o lugar.
-            setAnim({ arrowId, dx: 0, dy: 0, duration });
-            later(() => {
-              setAnim(null);
-              locked.current = false;
-            }, duration + 20);
-            return;
-          }
-          // A visão atualizada remove a seta; limpa a animação depois de ela sumir.
+      // A animação roda solta; o servidor só é avisado no fim dela (fila mantém a ordem).
+      const sendAt = Date.now() + duration + 20;
+      void (async () => {
+        const ok = await scheduleSend(arrowId, sendAt);
+        if (!ok) {
+          // Servidor recusou (ex.: perdeu a corrida): a seta volta para o lugar.
+          exitingArrows.current.delete(arrowId);
+          setArrowAnim(arrowId, { arrowId, dx: 0, dy: 0, duration, exiting: false });
           later(() => {
-            setAnim(null);
-            locked.current = false;
-          }, 350);
-        })();
-      }, duration + 20);
+            setArrowAnim(arrowId, null);
+            activeArrows.current.delete(arrowId);
+          }, duration + 20);
+          return;
+        }
+        // A visão atualizada remove a seta; limpa a animação depois de ela sumir.
+        later(() => {
+          setArrowAnim(arrowId, null);
+          exitingArrows.current.delete(arrowId);
+          activeArrows.current.delete(arrowId);
+        }, 350);
+      })();
       return;
     }
 
     // Seta bloqueada: desliza até a seta da frente e volta. O servidor confirma e avisa.
-    const travel = arrowTravel(v.puzzle, arrow, removed);
     const cells = Math.max(0.18, travel.cells);
     const slide = Math.min(420, Math.max(130, Math.round(cells * 80) + 90));
-    setAnim({ arrowId, dx: delta.dc * cells, dy: delta.dr * cells, duration: slide });
-    void act({ type: 'tap', arrow: arrowId });
+    setArrowAnim(arrowId, {
+      arrowId,
+      dx: delta.dc * cells,
+      dy: delta.dr * cells,
+      duration: slide,
+      exiting: false,
+    });
+    void scheduleSend(arrowId, Date.now());
     later(() => {
-      setAnim({ arrowId, dx: 0, dy: 0, duration: slide + 50 });
+      setArrowAnim(arrowId, { arrowId, dx: 0, dy: 0, duration: slide + 50, exiting: false });
       later(() => {
-        setAnim(null);
-        locked.current = false;
+        setArrowAnim(arrowId, null);
+        activeArrows.current.delete(arrowId);
       }, slide + 70);
     }, slide + 40);
   };
@@ -257,10 +300,9 @@ export function GameBoard({ room, me, hiddenView, sendAction }: GameModuleProps)
               name={p?.name ?? '?'}
               isMe={isMe}
               interactive={isMe && room.status === 'active' && !v.winnerId && !finished}
-              busy={busy}
               winner={v.winnerId === playerId}
               status={finished ? 'terminou!' : `${done}/${total} setas`}
-              anim={anim}
+              anims={anims}
               onTap={tap}
             />
           );

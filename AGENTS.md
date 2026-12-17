@@ -303,6 +303,9 @@ mesmo desenho de sala/painéis descrito abaixo; as regras de cada um ficam em `H
   ordem inversa da criação é uma solução válida. `arrowCanExit` valida o clique no servidor.
   O cliente anima o toque com `arrowTravel` (medindo a casa em px): seta livre desliza e sai do
   tabuleiro antes de enviar a ação; seta bloqueada desliza até a seta da frente e volta ao lugar.
+  Cada seta tem sua própria animação: dá para tocar em outras setas com uma animação em andamento
+  (setas que estão saindo já contam como removidas no cálculo local; o envio passa por uma fila
+  para preservar a ordem dos toques).
 - **Caminho de Luz:** cada jogador tem seu próprio tabuleiro; `solveLights` usa eliminação de Gauss
   sobre GF(2) (dica/`legalActions`), e o tabuleiro inicial nasce de um estado aceso embaralhado.
 - **Conta-Gotas:** `minJugMoves`/`jugSolutionAction` fazem BFS nas capacidades pequenas;
