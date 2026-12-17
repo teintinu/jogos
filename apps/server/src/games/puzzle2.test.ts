@@ -113,6 +113,14 @@ describe('Diferenças', () => {
     expect(s.winnerId).toBe(A);
   });
 
+  test('a visão não entrega as casas diferentes (ficam no servidor)', () => {
+    const rng = seeded(14);
+    const state = differencesEngine.init([A, B], '8', rng);
+    const view = differencesEngine.view(state, A) as unknown as { puzzle: { diffs?: number[] } };
+    expect(view.puzzle.diffs).toBeUndefined();
+    expect(JSON.stringify(view)).not.toContain('"diffs"');
+  });
+
   test('diferenças são realmente diferentes nas duas imagens', () => {
     const rng = seeded(12);
     for (let i = 0; i < 20; i++) {

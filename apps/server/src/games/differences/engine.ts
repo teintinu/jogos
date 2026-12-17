@@ -60,10 +60,12 @@ export const differencesEngine: HiddenGameEngine<
   },
 
   view(s, playerId) {
+    const { size, left, right, diffs } = s.puzzle;
     return {
       me: playerId,
       players: s.players,
-      puzzle: s.puzzle,
+      // As casas diferentes ficam só no servidor: o cliente recebe apenas as imagens.
+      puzzle: { size, left, right, total: diffs.length },
       progress: s.progress,
       winnerId: s.winnerId,
     };

@@ -301,12 +301,15 @@ mesmo desenho de sala/painéis descrito abaixo; as regras de cada um ficam em `H
   ao estourar o relógio, a sala encerra pelo fluxo padrão de W.O./empate.
 - **Setas:** `generateArrowPuzzle` coloca cada seta com o caminho até a borda vazio; remover na
   ordem inversa da criação é uma solução válida. `arrowCanExit` valida o clique no servidor.
+  O cliente anima o toque com `arrowTravel` (medindo a casa em px): seta livre desliza e sai do
+  tabuleiro antes de enviar a ação; seta bloqueada desliza até a seta da frente e volta ao lugar.
 - **Caminho de Luz:** cada jogador tem seu próprio tabuleiro; `solveLights` usa eliminação de Gauss
   sobre GF(2) (dica/`legalActions`), e o tabuleiro inicial nasce de um estado aceso embaralhado.
 - **Conta-Gotas:** `minJugMoves`/`jugSolutionAction` fazem BFS nas capacidades pequenas;
   `jugApply` concentra encher/esvaziar/transferir.
 - **Diferenças:** `generateDifferencesPuzzle` sorteia o par de imagens (símbolos por casa) e as
-  casas diferentes; acerto marca, erro soma `mistakes`.
+  casas diferentes; acerto marca, erro soma `mistakes`. A `view` envia só as imagens e o total;
+  as casas diferentes ficam exclusivamente no servidor.
 - **Sequência de Cores:** a rodada r usa os primeiros r+1 itens da sequência mestra; o cliente
   reproduz a sequência por rodada (visual) e o servidor valida cada cor.
 - **Torre de Blocos:** cada jogador tem tabuleiro e peça atuais; a fila é a mesma (7-bag). Ações:

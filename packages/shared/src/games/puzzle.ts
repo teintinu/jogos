@@ -489,10 +489,18 @@ export interface DifferencesProgress {
   finished: boolean;
 }
 
+export interface DifferencesPublicPuzzle {
+  size: number;
+  left: string[];
+  right: string[];
+  /** Quantidade de diferenças a encontrar (as casas ficam no servidor). */
+  total: number;
+}
+
 export interface DifferencesView {
   me: string;
   players: string[];
-  puzzle: DifferencesPuzzle;
+  puzzle: DifferencesPublicPuzzle;
   progress: Record<string, DifferencesProgress>;
   winnerId: string | null;
 }

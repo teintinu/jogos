@@ -124,7 +124,7 @@ export function GameBoard({ room, hiddenView, sendAction }: GameModuleProps) {
   const order = [v.me, ...v.players.filter((p) => p !== v.me)];
   const solo = order.length === 1;
   const myProgress = v.progress[v.me];
-  const total = v.puzzle.diffs.length;
+  const total = v.puzzle.total;
 
   const find = (cell: number) => {
     if (room.status !== 'active' || v.winnerId || myProgress?.finished) return;
